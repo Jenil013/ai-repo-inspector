@@ -50,9 +50,24 @@ npm test
 ```bash
 npm run inspector -- review --repo ./path/to/repo --format markdown
 npm run inspector -- review --repo ./path/to/repo --validate "npm test"
+npm run inspector -- review --repo "./path with spaces" --format json --stdout
 ```
 
-The report is written to `review-report.md`.
+The report is written to `review-report.md` (or `review-report.json` for JSON
+output); `--stdout` writes it to standard output instead.
+
+| Flag | Meaning |
+| --- | --- |
+| `--repo <path>` | Repository to inspect. Required. |
+| `--base-ref <ref>` | Ref to diff against. Defaults to `origin/HEAD`, then `main`/`master`/`develop`. |
+| `--validate <cmd>` | Command to run in the repo. Repeatable. |
+| `--format <fmt>` | `markdown` or `json`. |
+| `--out <file>` | Output file. |
+| `--stdout` | Write the report to stdout. |
+| `--allow-any-command` | Permit non-allowlisted validation commands. |
+
+Exit codes: `0` all validations passed · `1` usage error or the repository could
+not be inspected · `2` the review ran but something did not pass.
 
 ## MCP
 
@@ -62,9 +77,22 @@ Start the stdio server with:
 npm run mcp-server
 ```
 
-It exposes a `review_repository` tool. Inspect the implementation to determine
-its current input contract and whether it is suitable for the production model
-you propose.
+It exposes one tool, `review_repository`:
+
+| Parameter | Type | Meaning |
+| --- | --- | --- |
+| `repo_path` | string, required | Repository to inspect. |
+| `base_ref` | string, optional | Ref to diff against. |
+| `validation_commands` | string[], optional | Commands to run. **These execute.** |
+| `format` | `"markdown"` \| `"json"`, optional | Rendering of the text block. |
+
+It returns a rendered text block plus `structuredContent` matching the declared
+output schema. Failures are returned as `isError` envelopes rather than thrown,
+and per-command output and the report as a whole are truncated to bounded sizes.
+
+`validation_commands` is restricted to an allowlist of binaries over MCP, and no
+shell is used. The CLI can waive the allowlist with `--allow-any-command`; the
+MCP interface never can. See `SUBMISSION.md` for the reasoning.
 
 ## Project layout
 

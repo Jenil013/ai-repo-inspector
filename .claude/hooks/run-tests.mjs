@@ -6,9 +6,24 @@
  *
  * Exit 0 = allow the turn to end, exit 2 = block with failures on stderr.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
+
+/**
+ * Windows paths are case-insensitive but module registries are not: a cwd of
+ * `d:/repo` and `D:/repo` load two separate copies of vitest, so the test files'
+ * `import { describe } from "vitest"` finds an uninitialised instance and every
+ * suite fails with "failed to find the current suite". realpath gives the
+ * canonical on-disk casing.
+ */
+function canonical(dir) {
+  try {
+    return realpathSync.native(dir);
+  } catch {
+    return dir;
+  }
+}
 
 function readStdin() {
   try {
@@ -23,7 +38,7 @@ const event = readStdin();
 // Already re-entered from a previous block — let the turn end rather than loop.
 if (event?.stop_hook_active) process.exit(0);
 
-const cwd = event?.cwd ?? process.cwd();
+const cwd = canonical(event?.cwd ?? process.cwd());
 
 const result = spawnSync(
   process.execPath,
